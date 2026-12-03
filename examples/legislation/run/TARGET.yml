@@ -1,0 +1,91 @@
+# The target of the legislation case study: the shape the pipeline should have after modernisation.
+# examples/legislation/workspace.py copies it into the run. PLAN compares it with what ASSESS found.
+system: legislation
+status: draft
+as_of: 2026-11-13
+
+sources:
+  CS:
+    doc: "legislation-pipeline:README.md"
+    title: "The case study: what the pipeline does and the flaws it has"
+    status: draft
+  V:
+    doc: "vendor documentation"
+    title: "dbt Labs, Snowflake, Terraform and AWS practice"
+    status: agreed
+
+items:
+  - id: T-LAND-1
+    area: landing
+    target: >-
+      The landing bucket is read-only for Snowflake. The IAM role of the storage integration can only list and read
+      (s3:GetObject, s3:GetObjectVersion, s3:ListBucket). Only the fetch job writes to the bucket, with its own role.
+    status: proposed
+    source: [CS, V]
+    current: [obj:RAW_DB.LEGISLATION.LANDING_STAGE, int:LEGISLATION_LANDING]
+    addresses: [landing-integration-writable]
+    confirm_by: platform team
+
+  - id: T-LOAD-1
+    area: load
+    target: >-
+      One load step runs before dbt build, as its own dbt run-operation. It copies only the files that are new since
+      the last load, and keeps a manifest of each batch. The source models no longer load anything.
+    status: proposed
+    source: [CS, V]
+    current: [obj:RAW_DB.LEGISLATION.ACTS, obj:RAW_DB.LEGISLATION.PROVISIONS, obj:RAW_DB.LEGISLATION.CITATIONS,
+              obj:RAW_DB.LEGISLATION.AMENDMENTS]
+    addresses: [load-in-model-hook]
+    confirm_by: data engineering team
+
+  - id: T-TRN-1
+    area: transform
+    target: >-
+      Each source model lists and casts its columns (uri, title, year and so on) instead of select *, so that a new
+      field in the extracted files cannot change a model without a review.
+    status: proposed
+    source: [V]
+    current: [obj:RAW_DB.SRC.SRC_LEGISLATION__ACTS, obj:RAW_DB.SRC.SRC_LEGISLATION__PROVISIONS,
+              obj:RAW_DB.SRC.SRC_LEGISLATION__CITATIONS, obj:RAW_DB.SRC.SRC_LEGISLATION__AMENDMENTS]
+    addresses: [source-model-select-star]
+
+  - id: T-TRN-2
+    area: controls
+    target: >-
+      The graph marts have tests: uri is unique and not null on the node tables, and every edge finds both its nodes
+      (relationships tests). The sources have a freshness check on the load time.
+    status: proposed
+    source: [V]
+    current: [obj:RAW_DB.GRAPH.GRAPH_ACT_NODES, obj:RAW_DB.GRAPH.GRAPH_PROVISION_NODES, obj:RAW_DB.GRAPH.GRAPH_CITES_EDGES,
+              obj:RAW_DB.GRAPH.GRAPH_AMENDS_EDGES]
+    addresses: [no-data-quality-controls]
+
+  - id: T-ENV-1
+    area: environments
+    target: Production is built from the same code as dev, in its own database, through a reviewed deployment.
+    status: open
+    source: [CS]
+    current: [db:RAW_PROD_DB, env:legislation_graph.prod]
+    addresses: [single-environment]
+    question: >-
+      Is RAW_PROD_DB the production database of the pipeline, or should production use schemas in RAW_DB? Nothing has
+      been built in RAW_PROD_DB yet.
+    confirm_by: data owner
+
+  - id: T-SRV-1
+    area: serve
+    target: >-
+      The graph load is incremental: it merges acts and provisions on uri, and changes only the relationships of the
+      provisions that changed (text_sha256), instead of deleting the whole graph on each run.
+    status: proposed
+    source: [CS]
+    current: [obj:RAW_DB.GRAPH.GRAPH_ACT_NODES, obj:RAW_DB.GRAPH.GRAPH_PROVISION_NODES]
+
+  - id: T-ORC-1
+    area: orchestration
+    target: The fetch, load, dbt build and graph load run on a schedule, in order, and a failed step stops the steps after it.
+    status: open
+    source: [CS]
+    addresses: [no-orchestration]
+    question: Which scheduler runs the pipeline - a CI workflow on a schedule, or a Snowflake task with the graph load beside it?
+    confirm_by: data engineering team

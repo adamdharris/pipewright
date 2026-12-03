@@ -1,0 +1,9 @@
+{
+  "name": "pipewright",
+  "version": "0.1.0",
+  "description": "Database and data pipeline modernisation: PREFLIGHT, ASSESS, MAP, PLAN and REPORT from evidence in repositories and a read-only database scan.",
+  "author": {
+    "name": "Adam Harris"
+  },
+  "license": "MIT"
+}

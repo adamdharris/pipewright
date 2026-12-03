@@ -1,0 +1,176 @@
+# Conformance checks for the target dbt repository. scripts/check_repo.py runs them.
+#
+# A check reads the files of the repository only. It does not connect to a database.
+# A check can test policy rules: the vendor rules (V-*, policy/vendor.yml), or the rules of a team's content pack,
+# which can add its own rule IDs to a check (packs.py).
+#
+# function: the function in scripts/check_repo.py that runs the check.
+# severity: high, medium or low.
+# rules:    the IDs of the policy rules that the check tests, or [] when no loaded rule states it.
+# basis:    why the check exists, in one sentence.
+#
+# A check gives fired, pass or not_applicable. It gives not_applicable when the repository
+# does not have the thing that the check reads, for example no models yet.
+
+checks:
+  - id: load-only-in-run-operation
+    title: The raw load runs only in a run-operation
+    question: Does a model, a model hook or a project hook contain COPY INTO?
+    function: load_only_in_run_operation
+    severity: high
+    rules: []
+    basis: The raw load must run only through the load macro, so that a model build never loads data.
+
+  - id: source-model-reads-only-source
+    title: Only the source layer reads a source
+    question: Does each source model read a source and no model, and does no other model read a source?
+    function: source_model_reads_only_source
+    severity: high
+    rules: [V-DBT-1]
+    basis: Only the source layer reads a raw table, so that a change to a raw table changes one model only.
+
+  - id: source-model-is-thin
+    title: A source model does not select all, join or filter
+    question: Does a source model contain SELECT *, a JOIN or a WHERE clause?
+    function: source_model_is_thin
+    severity: medium
+    rules: [V-DBT-1]
+    basis: A source model lists every column and does no join and no filter, so that it shows the raw data as it is.
+
+  - id: model-name-matches-layer
+    title: The model name agrees with its layer folder
+    question: Does the prefix of each model name agree with the layer folder of the model?
+    function: model_name_matches_layer
+    severity: low
+    rules: []
+    basis: Layer folders and name prefixes that agree let a reader find the layer of a model from its name.
+
+  - id: model-has-contract-and-tests
+    title: Each model has a contract and tests
+    question: Does each model have a YAML entry with an enforced contract and one or more tests?
+    function: model_has_contract_and_tests
+    severity: high
+    rules: [V-DBT-2]
+    basis: A contract and tests on each model stop a change to the columns or the data from going to consumers without a failure.
+
+  - id: model-has-description
+    title: Each model has a description
+    question: Does each model have a description in its YAML entry?
+    function: model_has_description
+    severity: low
+    rules: []
+    basis: A description on each model lets a consumer know what the model contains without a read of the SQL.
+
+  - id: source-has-freshness
+    title: Each source table has a freshness check
+    question: Does each source table have a freshness rule and a loaded_at_field?
+    function: source_has_freshness
+    severity: medium
+    rules: [V-DBT-3]
+    basis: A freshness check on each source table finds a load that stopped.
+
+  - id: macro-file-per-macro
+    title: One macro in each file, with documentation
+    question: Does each macro have a file of the same name and an entry in a macros YAML file?
+    function: macro_file_per_macro
+    severity: low
+    rules: []
+    basis: One macro in each file, with a YAML entry, lets a reader find and understand a macro from its name.
+
+  - id: no-hard-coded-database
+    title: No hard-coded database name
+    question: Does SQL in a model or a macro name a database directly, outside Jinja?
+    function: no_hard_coded_database
+    severity: high
+    rules: []
+    basis: A hard-coded database name stops the same code from running in each environment.
+
+  - id: no-ddl-for-platform-objects
+    title: dbt does not make platform objects
+    question: Does SQL in a model or a macro create an integration, a stage, a role, a warehouse, a network rule or a secret, or grant a privilege?
+    function: no_ddl_for_platform_objects
+    severity: high
+    rules: []
+    basis: The infrastructure code owns the platform objects and the grants, so dbt must not make them.
+
+  - id: codeowners-present
+    title: The repository has a CODEOWNERS file
+    question: Is there a CODEOWNERS file in .github/, in the root or in docs/?
+    function: codeowners_present
+    severity: medium
+    rules: [V-GH-1]
+    basis: A CODEOWNERS file makes sure that the owners of the code review each change.
+
+  - id: pr-template-has-test-plan
+    title: The pull request template asks for a test plan
+    question: Does a pull request template contain a test plan section?
+    function: pr_template_has_test_plan
+    severity: low
+    rules: []
+    basis: A test plan in each pull request tells the reviewer how the author tested the change.
+
+  - id: ci-builds-modified-and-dependants
+    title: CI builds the changed models and their dependants
+    question: Does a GitHub workflow select state:modified+?
+    function: ci_builds_modified_and_dependants
+    severity: medium
+    rules: [V-DBT-4]
+    basis: A CI build of the changed models and their dependants finds a break before the merge.
+
+  - id: readme-states-maturity
+    title: The README states the maturity of the repository
+    question: Does README.md say if the code is a prototype, sandpit, pilot or production code?
+    function: readme_states_maturity
+    severity: low
+    rules: []
+    basis: A statement of maturity tells a reader whether the code is ready for use in production.
+
+  # The six checks below test that a rule has one owner: one module, one declaration, one place to change.
+
+  - id: raw-names-in-one-place
+    title: Raw object names are built in one place
+    question: Does more than one macro build a raw object name from a raw var, or does a model or a test read a raw var?
+    function: raw_names_in_one_place
+    severity: medium
+    rules: []
+    basis: When each caller joins the database, schema and table names, a change to the raw layout must find every copy.
+
+  - id: load-macro-has-tests
+    title: Each load macro file has a test
+    question: Does a load test (a file in tests/ with "load" in its path) call a macro of each file in macros/load/?
+    function: load_macro_has_tests
+    severity: high
+    rules: []
+    basis: The load decides which files are new, which are loaded and which are quarantined. A defect there loses or duplicates data, so each load macro file needs a test.
+
+  - id: status-words-in-one-module
+    title: One module reads the manifest status words
+    question: Does more than one macro, model or test compare a status with 'loaded', 'unchanged', 'failed' or 'rejected'?
+    function: status_words_in_one_module
+    severity: high
+    rules: []
+    basis: When several modules compare the status words of the batch manifest, their copies drift, and a status that one module writes is not accepted by another.
+
+  - id: singular-test-reads-no-raw-table
+    title: A singular test does not read a raw table
+    question: Does a singular test call source() directly, or read a raw var?
+    function: singular_test_reads_no_raw_table
+    severity: medium
+    rules: [V-DBT-1]
+    basis: A test that reads raw tables crosses the source layer and tests a copy of a rule, not the module that owns it.
+
+  - id: raw-shape-declared-once
+    title: The raw table shape is declared once
+    question: Does a macro or a script create a raw, manifest or quarantine table with a typed column list?
+    function: raw_shape_declared_once
+    severity: medium
+    rules: []
+    basis: When the columns of the raw, manifest and quarantine tables are written in several places, the copies drift.
+
+  - id: python-tests-run-in-ci
+    title: CI runs the Python tests
+    question: If tests/ has Python tests, does a GitHub workflow run pytest or unittest?
+    function: python_tests_run_in_ci
+    severity: medium
+    rules: []
+    basis: Python tests of a load or a publish that no workflow runs do not stop a break from being merged.

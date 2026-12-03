@@ -1,0 +1,213 @@
+# Assessment checks. Each check tests relations in the current-state model (model.json).
+#
+# status:      candidate = proven useful on one system only; confirmed = useful on two or more. The real systems
+#              are not named here; a team keeps its own evidence in its content pack.
+# observed_in: the public runs where the check finds something: legislation is the case study (examples/legislation).
+# basis:       why the check exists, and what it can and cannot see. V-* names a vendor rule (policy/vendor.yml).
+# requires:    the database sources that the check needs (scripts/pipewright/sources.py). When the role
+#              cannot read one, the check does not run, and build_claims.py makes an UNKNOWN.
+#
+# A check never writes a claim directly. build_claims.py turns a fired check into a FINDING.
+
+checks:
+  - id: declared-not-in-database
+    title: Code writes or defines objects that do not exist
+    question: Which objects do load, build or definition code target that are not in the scanned databases?
+    function: declared_not_in_database
+    requires: [information_schema]
+    severity: high
+    status: confirmed
+    observed_in: []
+    basis: Load, build or definition code that targets an object the database does not have is either dead code, or the object was dropped or never deployed. Either way, the plan must not assume the object exists.
+
+  - id: external-structure-vs-raw
+    title: Source-side structures compared with the raw tables
+    question: For each structure that code defines outside the scanned databases, how do its columns compare with the raw table of the same name?
+    function: external_structure_vs_raw
+    requires: [information_schema]
+    severity: low
+    status: candidate
+    observed_in: []
+    basis: Code often keeps the DDL of the source system (for example the tables of an upstream database). When those structures have the same names as the raw tables, comparing their columns shows whether the raw layer still matches its source.
+
+  - id: object-without-producer
+    title: Objects with no producer in the scanned code
+    question: Which data objects in scope does no scanned code load, build or define?
+    function: object_without_producer
+    requires: [information_schema]
+    severity: medium
+    status: confirmed
+    observed_in: []
+    basis: An object in scope that no scanned code loads, builds or defines is made by something outside the scope, by hand, or not at all any more. The plan cannot change it safely until its producer is known.
+
+  - id: column-parity
+    title: Columns in code DDL and in the database
+    question: For each table that code defines with columns, do the database columns match?
+    function: column_parity
+    requires: [information_schema]
+    severity: medium
+    status: candidate
+    observed_in: []
+    basis: When code defines a table with columns, a match with the database columns identifies the code that made the table; a difference shows drift between the code and the database.
+
+  - id: transform-sources-not-loaded-by-pipeline
+    title: The transformations read objects that another code base loads
+    question: Does the code base that transforms the data also load what it reads?
+    function: transform_sources_not_loaded_by_pipeline
+    requires: [information_schema]
+    severity: high
+    status: confirmed
+    observed_in: []
+    basis: When the transformation code reads objects that another code base loads, the pipeline depends on a load it does not own. A change in that other code base can break it without notice.
+
+  - id: stale-raw-layer
+    title: No recent load into the raw layer
+    question: When did data last arrive in the landing location and in the raw objects?
+    function: stale_raw_layer
+    requires: [load_history]
+    severity: medium
+    status: confirmed
+    observed_in: []
+    basis: A raw layer with no recent loads, or a landing location with no recent files, is a pipeline that has stopped or that runs by hand. The load history (V-SF-1) and the landing listing show when data last arrived.
+
+  - id: no-orchestration
+    title: Nothing runs the pipeline
+    question: Does any task, pipe, CI workflow or scheduler run the load or build operations?
+    function: no_orchestration
+    requires: [show_tasks, show_pipes]
+    severity: high
+    status: confirmed
+    observed_in: [legislation]
+    basis: Load and build operations that no task, pipe, CI workflow or scheduler runs depend on a person to run them, in the right order.
+
+  - id: no-data-quality-controls
+    title: No tests or freshness checks
+    question: Does the transformation code have tests or source freshness checks?
+    function: no_data_quality_controls
+    requires: []
+    severity: medium
+    status: confirmed
+    observed_in: [legislation]
+    basis: dbt tests and source freshness (V-DBT-3) are how a dbt project finds bad or late data before its consumers do. A project with neither finds problems only when someone reports them.
+
+  - id: single-environment
+    title: Pipeline objects exist in one environment only
+    question: Do the pipeline objects exist in every database that the environments target?
+    function: single_environment
+    requires: [information_schema]
+    severity: medium
+    status: confirmed
+    observed_in: [legislation]
+    basis: "When the environments of a project target several databases but the pipeline objects exist in only one, the other environments were declared and never built: changes cannot be tested before production, or production does not exist."
+
+  - id: consumers-outside-scope
+    title: Code outside the scope depends on pipeline objects
+    question: Which repositories outside the scope define or read objects in the pipeline?
+    function: consumers_outside_scope
+    requires: []
+    severity: high
+    status: candidate
+    observed_in: []
+    basis: Code outside the scope that defines or reads pipeline objects is a consumer that the plan must keep working, or tell, when the objects change.
+
+  - id: non-incremental-operations
+    title: Operations that replace all data on each run
+    question: Which load and publish operations recreate or delete their target before they write?
+    function: non_incremental_operations
+    requires: []
+    severity: medium
+    status: confirmed
+    observed_in: [legislation]
+    basis: A load or publish that recreates or deletes its whole target on each run costs more as the data grows, and leaves the target empty or partial while it runs.
+
+  - id: unread-objects
+    title: Objects with no reads in the access history
+    question: Which objects in the scoped schemas had no reads in the access-history window?
+    function: unread_objects
+    requires: [access_history]
+    severity: low
+    status: candidate
+    observed_in: [legislation]
+    basis: Access history shows which objects were read. Objects in the scoped schemas with no reads in the window are candidates to retire, not proof that nothing uses them.
+
+  - id: grants-in-code-not-in-database
+    title: Grants in code that the database does not have
+    question: Which grant statements in the scanned code give a role a privilege that the database does not show, where the scan read the grants of that role or schema?
+    function: grants_in_code_vs_database
+    requires: [grants]
+    severity: medium
+    status: candidate
+    observed_in: []
+    basis: A grant statement in code that the database does not show means the code was not deployed, or the grant was removed by hand. The check does not compare all or future grants, grants on objects outside the database model, or roles whose grants the scan did not read.
+
+  - id: write-access-outside-pipeline-roles
+    title: Roles outside the pipeline that own or can change objects in scope
+    question: Which roles other than the pipeline roles (the connection role, the dbt profile and deployment target roles, and databases[].pipeline_roles in SCOPE.yml) have ownership or write privileges on the objects in scope?
+    function: write_access_outside_pipeline_roles
+    requires: [grants]
+    severity: medium
+    status: candidate
+    observed_in: []
+    basis: "Least privilege (V-SF-2): only the pipeline roles should own or change the objects in scope. The scan reads object grants only for the pipeline roles, so the check sees other roles only on schemas. Name a loader or deployment role in databases[].pipeline_roles, so that the check does not report it."
+
+  - id: secret-file-in-git
+    title: Secret-type files that git tracks
+    question: Does git track a secret-type file (for example .env, a key file or a credentials file) in a scanned repository?
+    function: secret_file_in_git
+    requires: []
+    severity: high
+    status: candidate
+    observed_in: []
+    basis: A secret-type file that git tracks puts its values in the git history, where they stay after the file is deleted. The check never reads a value.
+
+  # --- Checks of conventions that many teams agree on. A team pack can cite its own rule for each.
+
+  - id: load-in-model-hook
+    title: Loads that run in model hooks
+    question: Which dbt models run a load (COPY INTO) in a pre-hook or post-hook, and which hook keys are misspelt, so that the load never runs?
+    function: load_in_model_hook
+    requires: []
+    severity: high
+    status: candidate
+    observed_in: [legislation]
+    basis: "A load is an operation, not a model: it should run as its own step (for example one dbt run-operation) before dbt build. In a model pre-hook, a table loads only when its model runs, and a misspelt hook key (prehook) runs nothing. The check follows a hook to the macros that it calls, one level deep. It does not read hooks in dbt_project.yml."
+
+  - id: source-model-select-star
+    title: Source models that use SELECT *
+    question: Which dbt models that read a source() directly use SELECT * instead of a column list?
+    function: source_model_select_star
+    requires: []
+    severity: low
+    status: candidate
+    observed_in: [legislation]
+    basis: A source model is the one place that reads a source() (V-DBT-1). It should list and cast its columns, so that a new or renamed column in the raw data cannot change the models after it without a review.
+
+  - id: landing-integration-writable
+    title: Landing integrations whose role can write or delete files
+    question: For each stage that a load reads, can the IAM role of its storage integration write or delete landing files, or does a load purge them?
+    function: landing_integration_writable
+    requires: [information_schema]
+    severity: high
+    status: candidate
+    observed_in: [legislation]
+    basis: "The landing location should be read-only for the loader (V-SF-2): a role that can write or delete landing files can lose the only copy of the source data. Snowflake metadata does not show what the IAM role of an integration can do. The check reads the Terraform policy that the scanned code attaches to a role of the same name, and records a gap where the code shows no role or no policy. It does not read IAM in AWS, and it does not know if Terraform deploys the role in that account."
+
+  - id: two-tools-one-object
+    title: Objects that both DCM and Terraform define
+    question: Which Snowflake objects does a DCM project define that a Terraform resource also defines?
+    function: two_tools_one_object
+    requires: []
+    severity: high
+    status: candidate
+    observed_in: []
+    basis: When two infrastructure tools (for example DCM and Terraform) manage the same object, each one reverts the changes of the other. One tool should own each object (V-TF-1). A name with a template part, for example {{db_env}}, is only a possible match.
+
+  - id: layer-schema-holds-other-objects
+    title: Model schemas that also hold stages, functions or procedures
+    question: Which schemas where dbt builds models also hold stages, functions or procedures?
+    function: layer_schema_holds_other_objects
+    requires: [information_schema]
+    severity: low
+    status: candidate
+    observed_in: []
+    basis: A schema that dbt builds a layer into should hold only that layer. Stages, functions or procedures in it make the layer harder to rebuild, rename or secure. The scan does not read Streamlit apps, so the check cannot count them.

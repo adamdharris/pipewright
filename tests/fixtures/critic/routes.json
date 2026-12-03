@@ -1,0 +1,12 @@
+[
+  {
+    "trace": "inforce-version",
+    "component": "tn-load",
+    "routes": [
+      {"path": "reference/inforce/act-1994-001.xml", "tables": ["INFORCE_XML"], "result": "routed"},
+      {"path": "act-1994-001/2026-10-27/history/act-1994-001.xml", "tables": ["HISTORY_XML"], "result": "routed"},
+      {"path": "rss/epub/epub_20261027_011000.xml", "tables": ["FEED_XML"], "result": "routed"},
+      {"path": "act-1994-001/2026-10-27/act-1994-001.xml", "tables": [], "result": "unrouted"}
+    ]
+  }
+]

@@ -1,0 +1,51 @@
+source: V
+kind: vendor
+title: "Vendor best practice: dbt Labs, Snowflake, Terraform and GitHub"
+doc: "vendor documentation"
+status: agreed     # vendor guidance is published; it still ranks below every team source (autonomy.yml)
+as_of: 2026-10-29
+rules:
+  - id: V-DBT-1
+    url: "https://docs.getdbt.com/best-practices/how-we-structure/2-staging"
+    text: "Staging (source) models are the only place that source() is used. They rename, cast and do light clean-up. They do not join or aggregate."
+    areas: [transform]
+  - id: V-DBT-2
+    url: "https://docs.getdbt.com/docs/mesh/govern/model-contracts"
+    text: "A model contract makes dbt check the column names and data types of a model when it builds."
+    areas: [transform, controls]
+  - id: V-DBT-3
+    url: "https://docs.getdbt.com/docs/deploy/source-freshness"
+    text: "Source freshness compares loaded_at_field with the current time, and warns or fails above a threshold."
+    areas: [controls, load]
+  - id: V-DBT-4
+    url: "https://docs.getdbt.com/reference/node-selection/methods#state"
+    text: "In CI, build and test state:modified+ against the production manifest, so that dependants of a change are tested."
+    areas: [ci]
+  - id: V-SF-1
+    url: "https://docs.snowflake.com/en/user-guide/data-load-considerations-load"
+    text: "COPY INTO keeps load metadata for 64 days and skips files that it loaded before. Track the files of each load yourself for longer history."
+    areas: [load]
+  - id: V-SF-2
+    url: "https://docs.snowflake.com/en/user-guide/security-access-control-considerations"
+    text: "Give each role the least privilege. Do not use ACCOUNTADMIN for daily work or automation."
+    areas: [access]
+  - id: V-SF-3
+    url: "https://docs.snowflake.com/en/sql-reference/sql/create-clone"
+    text: "A clone does not get the explicit grants of its source unless COPY GRANTS is used."
+    areas: [ci, environments]
+  - id: V-SF-4
+    url: "https://docs.snowflake.com/en/user-guide/data-time-travel"
+    text: "Permanent tables have Time Travel and Fail-safe for recovery."
+    areas: [raw_storage, retire]
+  - id: V-TF-1
+    url: "https://developer.hashicorp.com/terraform/language/import"
+    text: "Bring existing objects under Terraform with import blocks, and review the plan before apply."
+    areas: [environments, access]
+  - id: V-TF-2
+    url: "https://developer.hashicorp.com/terraform/language/state/remote"
+    text: "Keep state in a remote backend with locking. Pin the provider versions."
+    areas: [environments, ci]
+  - id: V-GH-1
+    url: "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners"
+    text: "CODEOWNERS with branch protection makes a review by the owner of the changed paths a requirement."
+    areas: [ci, ownership]

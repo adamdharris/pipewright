@@ -1,0 +1,25 @@
+# The team's profile, on Snowflake. Production is declared here, but nothing has been built in RAW_PROD_DB yet:
+# every run so far used dev.
+legislation_graph:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      authenticator: externalbrowser
+      role: TRANSFORM_ROLE
+      warehouse: TRANSFORM_WH
+      database: RAW_DB
+      schema: LEGISLATION
+      threads: 4
+    prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      authenticator: externalbrowser
+      role: TRANSFORM_ROLE
+      warehouse: TRANSFORM_WH
+      database: RAW_PROD_DB
+      schema: LEGISLATION
+      threads: 4

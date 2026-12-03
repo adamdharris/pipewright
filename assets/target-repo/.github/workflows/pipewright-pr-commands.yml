@@ -1,0 +1,99 @@
+# The reviewer loop of a debate pull request (plugin skill "debate").
+# - A comment "/pipewright accept|reject|redo|decide|escalate T-… <text>" changes the answer of one item on the branch.
+# - The approval of a code owner ratifies the proposals before the merge: they become decided.
+# Template: copy it to the target repository with approval. It writes only the run folder of the branch.
+name: pipewright debate review
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  command:
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/pipewright ') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr view ${{ github.event.issue.number }} --repo ${{ github.repository }} --json headRefName,baseRefName,body \
+            --jq '"head=\(.headRefName)\nbase=\(.baseRefName)\nsession=\(.body | capture("## Debate (?<s>S-[0-9]{3})").s // "")"' >> "$GITHUB_OUTPUT"
+      - if: steps.pr.outputs.session == ''
+        run: echo "Not a debate pull request." && exit 0
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.head }}
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PIPEWRIGHT_PLUGIN_REPO }}
+          token: ${{ secrets.PIPEWRIGHT_PLUGIN_TOKEN || github.token }}
+          path: .pipewright-plugin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - id: run
+        env:
+          COMMENT: ${{ github.event.comment.body }}
+          LOGIN: ${{ github.event.comment.user.login }}
+        run: |
+          base=$(git merge-base HEAD "origin/${{ steps.pr.outputs.base }}")
+          out=$(python .pipewright-plugin/scripts/debate.py command "${{ vars.PIPEWRIGHT_SYSTEM }}" --workspace . \
+                --session "${{ steps.pr.outputs.session }}" --text "$COMMENT" --by "$LOGIN" --base "$base")
+          echo "$out"
+          { echo "reply<<EOF"; echo "$out"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+      - run: |
+          git config user.name "pipewright-bot"
+          git config user.email "pipewright-bot@users.noreply.github.com"
+          git add ".modernise/analysis/${{ vars.PIPEWRIGHT_SYSTEM }}"
+          git diff --cached --quiet || git commit -m "$(git log -1 --format=%s | grep -oE '^[A-Z][A-Z0-9]+-[0-9]+') pipewright: ${{ github.event.comment.user.login }} ran a /pipewright command"
+          git push
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPLY: ${{ steps.run.outputs.reply }}
+        run: gh pr comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body "$REPLY"
+
+  ratify:
+    if: >-
+      github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) &&
+      contains(github.event.pull_request.body, '## Debate S-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PIPEWRIGHT_PLUGIN_REPO }}
+          token: ${{ secrets.PIPEWRIGHT_PLUGIN_TOKEN || github.token }}
+          path: .pipewright-plugin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - env:
+          BODY: ${{ github.event.pull_request.body }}
+          APPROVER: ${{ github.event.review.user.login }}
+        run: |
+          session=$(printf '%s' "$BODY" | grep -oE '## Debate S-[0-9]{3}' | head -1 | cut -d' ' -f3)
+          python .pipewright-plugin/scripts/debate.py ratify "${{ vars.PIPEWRIGHT_SYSTEM }}" --workspace . --session "$session" \
+            --pr "${{ github.event.pull_request.number }}" --approver "$APPROVER"
+          python .pipewright-plugin/scripts/build_plan.py "${{ vars.PIPEWRIGHT_SYSTEM }}" --workspace .
+          python .pipewright-plugin/scripts/render_plan.py "${{ vars.PIPEWRIGHT_SYSTEM }}" --workspace .
+          git config user.name "pipewright-bot"
+          git config user.email "pipewright-bot@users.noreply.github.com"
+          git add ".modernise/analysis/${{ vars.PIPEWRIGHT_SYSTEM }}"
+          git diff --cached --quiet || git commit -m "$(git log -1 --format=%s | grep -oE '^[A-Z][A-Z0-9]+-[0-9]+') pipewright: ratify debate $session, approved by $APPROVER"
+          git push

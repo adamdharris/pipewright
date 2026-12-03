@@ -1,0 +1,13 @@
+# Neo4j for the legislation graph, for a computer with Docker. The demo runs without it: then the graph load is
+# written to a file (.demo/load.cypher.jsonl) instead.
+#   docker compose -f examples/legislation/compose.yml up -d
+#   NEO4J_URI=bolt://localhost:7687 NEO4J_USER=neo4j NEO4J_PASSWORD=legislation-demo python examples/legislation/run.py
+services:
+  neo4j:
+    image: neo4j:5-community
+    ports: ["7474:7474", "7687:7687"]
+    environment:
+      NEO4J_AUTH: neo4j/legislation-demo
+    volumes: ["neo4j-data:/data"]
+volumes:
+  neo4j-data:

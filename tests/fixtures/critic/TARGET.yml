@@ -1,0 +1,20 @@
+system: legislation
+topology:
+  nodes:
+    - id: tn-load
+      name: load_raw() and the batch manifest
+      layer: ingestion
+      items: [T-LOAD-1, T-LOAD-2]
+items:
+  - {id: T-LOAD-1, area: load, target: Load raw tables through load_raw() macro.}
+  - {id: T-LOAD-2, area: access, target: Owner role makes raw tables; loader role runs load.}
+  - {id: T-SRV-1, area: serve, target: Neo4j push with merge changes only.}
+  - {id: T-RAW-1, area: raw_storage, target: Raw tables in ANALYTICS_RAW_DB.LEGISLATION.}
+  - {id: T-ORC-1, area: orchestration, target: Scheduled runs and orchestration.}
+  - {id: T-LAND-4, area: landing, target: Feeds start instrument fetch.}
+  - {id: T-CTL-1, area: controls, target: dbt source tests and freshness checks.}
+  - {id: T-ENV-1, area: environments, target: Environments DEV, TEST, PREPROD and PROD.}
+constraints:
+  - {id: C-1, rule: Import current objects into Terraform state. Do not drop and recreate.}
+  - {id: C-2, rule: Do not run DCM and Terraform on the same object.}
+  - {id: C-3, rule: Move one source at a time.}

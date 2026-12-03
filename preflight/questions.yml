@@ -1,0 +1,110 @@
+# The preflight questions. The preflight skill asks them, and preflight.py records the answers.
+#
+# Ask only these questions. Do not add one. "Don't know" is always a good answer.
+# popup:   the AskUserQuestion call that asks the question (at most 4 questions in each call). Question 1 is
+#          asked alone: its follow-up gives the existing repository, and preflight.py prefill reads that
+#          repository to propose answers to the questions of the next pop-up.
+# header:  the chip label, at most 12 characters
+# options: at most 4. The tool adds "Other" for a free answer.
+#          key is what preflight.py records as the choice. The answer itself is kept word for word.
+# aliases: older labels of an option. An answer that starts with one gets the key of the option.
+# why:     why the answer changes the run. It goes into PREFLIGHT.md.
+
+questions:
+  - id: source_status
+    popup: 1
+    header: Source
+    question: Is this a new source, a proof of concept, or a production pipeline?
+    why: It decides the path. A new source needs a source profile and a landing design. A production pipeline needs the full ASSESS. A proof of concept needs both, and a decision to reuse, replace or retire it. The preflight checks the answer against the prior-work search.
+    options:
+      - {key: new, label: New source, description: "Nothing loads or parses this source now, and nobody tried before."}
+      - {key: poc, label: Proof of concept, aliases: [Earlier attempt, PoC, Prototype], description: "A PoC, a prototype or a partial pipeline exists, but it is not governed or scheduled. A stopped attempt is one too."}
+      - {key: production, label: Production pipeline, description: "A governed, scheduled pipeline loads this source now."}
+      - {key: unknown, label: "Don't know", description: "The prior-work search gives the evidence."}
+
+  - id: source_delivery
+    popup: 2
+    header: Delivery
+    question: What is the source, and how does the data arrive? Is it pushed to us or pulled by us, and who owns it?
+    why: It decides the landing pattern (stage, API fetcher, replication or stream) and who to ask when the source changes.
+    options:
+      - {key: file, label: File download or drop, description: "Files such as XML, CSV or JSON, from a download, a share or a bucket."}
+      - {key: api, label: API, description: "We call an API. Type its name and whether it needs a login."}
+      - {key: replication, label: Database replication, description: "Replication, change data capture or a stream from another database."}
+      - {key: unknown, label: "Don't know", description: "Type what you know about the source."}
+
+  - id: change_history
+    popup: 2
+    header: History
+    question: Does each delivery replace everything, or add only the changes? Must the platform keep each version, so that it can show the data as at a date?
+    why: It decides the raw table design (append, replace or versioned), the replay method and the history requirement.
+    options:
+      - {key: snapshot_latest, label: "Full copy, latest only", description: "Each delivery replaces the data. Only the latest copy matters."}
+      - {key: snapshot_versions, label: "Full copy, keep versions", description: "Each delivery is a full copy. Every version must stay available, for example to answer 'as at' questions."}
+      - {key: incremental, label: Changes only, description: "Each delivery adds or changes some records only."}
+      - {key: unknown, label: "Don't know", description: "Park this for the data owner."}
+
+  - id: consumers
+    popup: 2
+    header: Consumers
+    question: Who will use this data, and for what? Does anything read an existing copy of it now?
+    why: A consumer of an existing copy is the blast radius. Each one needs a transition decision before the copy changes.
+    options:
+      - {key: none_yet, label: No consumer yet, description: "Nobody uses the data now."}
+      - {key: planned, label: "Planned, none now", description: "Consumers are known, but none reads a copy now. Type who they are."}
+      - {key: existing, label: Reads a copy now, description: "Something reads an existing copy now. Type what it is."}
+      - {key: unknown, label: "Don't know", description: "The ASSESS access history can show readers."}
+
+  - id: landing_standards
+    popup: 2
+    header: Landing
+    question: Which platform, environment and raw database will receive the data? Is there a platform standard for naming, the raw layer, CI and orchestration, and where is it written?
+    why: The target must follow the platform standard. A standard that is not written is a gap to close before PLAN.
+    options:
+      - {key: decided_written, label: Decided and written, description: "The landing place is decided, and the standard is written. Type where."}
+      - {key: decided_unwritten, label: Decided, not written, description: "The landing place is decided, but no written standard exists."}
+      - {key: open, label: Not decided yet, description: "The landing place or the standard is still open."}
+      - {key: unknown, label: "Don't know", description: "Park this for the platform owner."}
+
+  - id: sensitivity
+    popup: 3
+    header: Sensitivity
+    question: Does the data have a security classification, personal information, or licence, copyright or retention conditions?
+    why: It decides access control, masking and retention in the raw layer, and whether the data can go to an AI service.
+    options:
+      - {key: open_data, label: "Public, no conditions", description: "Public data with no classification and no special terms."}
+      - {key: conditions, label: Has conditions, description: "A classification, a licence or a retention rule applies. Type which."}
+      - {key: personal, label: Personal information, description: "The data contains personal information."}
+      - {key: unknown, label: "Don't know", description: "Park this for the data owner."}
+
+  - id: off_limits
+    popup: 3
+    header: Off limits
+    question: Which repositories, schemas or objects belong to another team, or must not change in this pass?
+    why: PLAN must not propose a change to something that is off limits. It becomes a constraint.
+    options:
+      - {key: none, label: Nothing off limits, description: "This pass can change anything in scope."}
+      - {key: some, label: Some parts, description: "Type what is off limits, and who owns it."}
+      - {key: unknown, label: "Don't know", description: "Park this for the platform owner."}
+
+  - id: decision_owner
+    popup: 3
+    header: Decides
+    question: Who owns the data, and who approves the target?
+    why: grill-me records an answer as a decision only when the accountable person gives it. Other answers are proposals.
+    options:
+      - {key: me, label: I approve the target, description: "You own the data or can approve the target."}
+      - {key: other, label: Someone else, description: "Type the role that owns the data and the role that approves the target."}
+      - {key: unassigned, label: Not assigned yet, description: "Nobody is accountable yet. This is a gap."}
+      - {key: unknown, label: "Don't know", description: "Park this."}
+
+# A follow-up is part of its question, not a new question. The skill asks it as its own pop-up, right after
+# the question, only when the answer has a key in "when". preflight.py follow-up gives the pop-up, with the
+# repositories of the prior-work search as the options. The answer is kept word for word, like the others.
+follow_ups:
+  - id: source_repo
+    after: source_status
+    when: [poc, production]
+    header: Where
+    question: Which repository holds it? With Other, type a path or URL. Also say what is missing for production, or what went wrong.
+    why: ASSESS reads the existing pipeline from this repository, and preflight.py prefill reads it to propose answers. It must be a current repository in SCOPE.yml, not the target.

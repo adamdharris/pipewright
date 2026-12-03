@@ -1,0 +1,6 @@
+# The run folder of the Database Modernisation plugin (see the plugin GLOSSARY.md: Run folder).
+# raw/ holds the evidence, the database inventory and the query logs. They can hold sensitive values: never commit
+# them. Later steps still read them on the computer of the person who runs the plugin.
+.modernise/analysis/*/raw/
+# The HTML pages are made again by REPORT. Commit them only if the team reads the report on GitHub.
+.modernise/analysis/*/html/

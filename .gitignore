@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# Analysis output belongs in the workspace repo, not in the plugin
+analysis/
+.env
+
+# Output of the case-study parser (examples/legislation/pipeline/parse.py --out extracted)
+extracted/
+.ruff_cache/
+# The local demo of the legislation case study (examples/legislation/run.py)
+.demo/
+# dbt output, when dbt is run in the project folder
+examples/legislation/dbt/target/
+examples/legislation/dbt/logs/
+examples/legislation/dbt/.user.yml

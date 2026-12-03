@@ -1,0 +1,80 @@
+# Review lenses for plan-critic: data pipeline quality checks on the target and plan.
+#
+# Candidate: useful on one system so far. A lens with its own status and observed_in overrides these.
+# observed_in names public runs only; a team keeps its own evidence in its content pack.
+status: candidate
+observed_in: []
+
+lenses:
+  - id: reconciliation
+    ask: Before an old object retires, does a check compare it with its replacement (counts, keys, hashes)?
+    read: [plan.json, TARGET.yml, checks.json]
+    probes: [{id: P-NO-RECON, severity: high, status: built}]
+    examples: ["An item replaces raw tables, but no check compares counts with old tables."]
+  - id: replay
+    ask: Can a batch load again from landing with the same result? Who runs the replay, and from which files?
+    read: [TARGET.yml, plan.json]
+    probes: [{id: P-REPLAY-SOURCE, severity: high, status: later}]
+    examples: ["A raw table keeps files for replay, but no item describes how replay starts."]
+  - id: late-files
+    ask: Does every file that the target says will land reach a raw table? What happens to a late, missing or new-version file?
+    read: [SCOPE.yml, TARGET.yml, routes]
+    probes: [{id: P-LAND-UNROUTED, severity: high, status: built}]
+    examples: ["A new instrument version file lands in S3, but load macro copies it to no raw table."]
+  - id: schema-drift
+    ask: What happens when the source adds, removes or renames a field or an element?
+    read: [TARGET.yml, plan.json]
+    probes: [{id: P-NO-DRIFT-CHECK, severity: high, status: later}]
+    examples: ["A load item has no schema drift check for XML structure changes."]
+  - id: cut-over
+    ask: "Who reads or writes the objects at cut-over: consumers, graph writers, apps? Does the plan keep what it does not own?"
+    read: [plan.json, TARGET.yml, decisions]
+    probes: [{id: P-READY-WITH-UNKNOWN, severity: high, status: built}]
+    examples: ["An item is ready, but its note states that the writer of graph labels is to find."]
+  - id: least-privilege
+    ask: Does each role get only what its step needs? Does any step read a secret?
+    read: [TARGET.yml, plan.json]
+    probes: [{id: P-ROLE-WIDE, severity: high, status: later}]
+    examples: ["An ETL role receives ownership or write grants outside its assigned layer."]
+  - id: cost
+    ask: What does a full reload, a replay or a graph push cost, and how often?
+    read: [TARGET.yml, plan.json]
+    probes: []
+    examples: ["A graph push model deletes and recreates all nodes on each run without cost checks."]
+  - id: environment-parity
+    ask: Do the environments differ in a way that the plan does not say, for example two graphs for dev?
+    read: [TARGET.yml, plan.json]
+    probes: [{id: P-ENV-NAMES, severity: high, status: later}]
+    examples: ["Two configuration files name different graph targets for the dev environment."]
+  - id: rollback
+    ask: If the first run of the new pipeline fails, what goes back, and what stays?
+    read: [TARGET.yml, plan.json]
+    probes: [{id: P-NO-ROLLBACK, severity: high, status: later}]
+    examples: ["A serve item modifies a shared graph, but no plan item defines rollback steps."]
+  - id: orchestration
+    ask: Does a decision rely on a run that nothing starts?
+    read: [plan.json, decisions]
+    probes: [{id: P-RELIES-ON-OPEN, severity: high, status: built}]
+    examples: ["A decision defers loading failed files to a next run, but orchestration is blocked."]
+  # The three lenses below ask whether the plan keeps one owner for each rule, can be tested, and still matches its decisions.
+  - id: single-owner
+    status: candidate
+    observed_in: []
+    ask: Is each rule and each shape that a plan item names owned by one module? Does the item add a second copy of a column list, a status word or a raw name?
+    read: [plan.json, TARGET.yml, decisions, conformance.json]
+    probes: [{id: P-SECOND-COPY, severity: high, status: later}]
+    examples: ["A load item adds a quarantine table with its columns in the DDL macro and again in the insert."]
+  - id: test-surface
+    status: candidate
+    observed_in: []
+    ask: Can the decision of each load or publish item be tested without a warehouse? Does a test reach it through the module that owns it, not through a raw table or SQL text?
+    read: [plan.json, TARGET.yml, conformance.json]
+    probes: [{id: P-UNTESTABLE-DECISION, severity: high, status: later}]
+    examples: ["The file decision runs only between COPY calls, so no test reaches it."]
+  - id: decision-drift
+    status: candidate
+    observed_in: []
+    ask: Does the text of each decision still match the code built for it, at the git ref of the run?
+    read: [decisions, plan.json, routes]
+    probes: [{id: P-DECISION-DRIFT, severity: medium, status: later}]
+    examples: ["A decision record says a warning test on each quarantine table. The built test reads the manifest."]

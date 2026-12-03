@@ -1,0 +1,14 @@
+{
+  "name": "pipewright",
+  "owner": {
+    "name": "Adam Harris"
+  },
+  "plugins": [
+    {
+      "name": "pipewright",
+      "source": "./",
+      "description": "Database and data pipeline modernisation: PREFLIGHT, ASSESS, MAP, PLAN and REPORT, and the explain and grill-me skills.",
+      "license": "MIT"
+    }
+  ]
+}

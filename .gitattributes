@@ -1,0 +1,2 @@
+# The case-study sample is pinned by sha256: git must not change its line ends.
+examples/legislation/sample/** -text

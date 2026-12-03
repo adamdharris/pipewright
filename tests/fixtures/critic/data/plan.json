@@ -1,0 +1,18 @@
+{
+  "system": "legislation",
+  "items": [
+    {"id": "T-LOAD-1", "area": "load", "readiness": "ready", "record": "decisions/D-020-quarantine-bad-files-load-good.md", "note": "Decided by the data owner on 28 Oct 2026 (S-003, D-020). PC Q2 stays open for the team.", "target": "Load raw tables through load_raw() macro.", "current": []},
+    {"id": "T-LOAD-2", "area": "access", "readiness": "ready", "record": "decisions/D-009-two-roles-for-raw.md", "note": "Decided by the data owner on 27 Oct 2026 (S-002, D-009).", "target": "Owner role makes raw tables; loader role runs load.", "current": []},
+    {"id": "T-SRV-1", "area": "serve", "readiness": "ready", "record": "decisions/D-004-neo4j-push-merge-changes-only.md", "note": "Decided by the data owner on 27 Oct 2026. The writer is to find before the first load. The test graph 50771dca is not checked. The key is to confirm in the build.", "target": "Neo4j push with merge changes only.", "current": []},
+    {"id": "T-RAW-1", "area": "raw_storage", "readiness": "ready", "record": "decisions/D-019-raw-database-and-schema.md", "note": "Decided by the data owner on 28 Oct 2026 (S-003, D-019).", "target": "Raw tables in ANALYTICS_RAW_DB.LEGISLATION.", "current": [
+      {"id": "obj:ANALYTICS_DEV_DB.RAW.RAW_LEGISLATION_RSS_XML", "type": "table", "name": "RAW_LEGISLATION_RSS_XML", "layer": "raw"},
+      {"id": "obj:ANALYTICS_DEV_DB.RAW.RAW_LEGISLATION_XML", "type": "table", "name": "RAW_LEGISLATION_XML", "layer": "raw"},
+      {"id": "obj:ANALYTICS_DEV_DB.RAW.RAW_LEGISLATION_XML_HISTORY", "type": "table", "name": "RAW_LEGISLATION_XML_HISTORY", "layer": "raw"},
+      {"id": "obj:ANALYTICS_DEV_DB.RAW.RAW_LEGISLATION_XML_DIFF", "type": "table", "name": "RAW_LEGISLATION_XML_DIFF", "layer": "raw"}
+    ]},
+    {"id": "T-ORC-1", "area": "orchestration", "readiness": "blocked", "target": "Scheduled runs and orchestration.", "current": []},
+    {"id": "T-LAND-4", "area": "landing", "readiness": "ready", "note": "Decided by the data owner on 28 Oct 2026 (S-003, D-015).", "target": "Feeds start instrument fetch.", "current": []},
+    {"id": "T-CTL-1", "area": "controls", "readiness": "ready", "note": "Clean control item with tests.", "target": "dbt source tests and freshness checks.", "current": []},
+    {"id": "T-ENV-1", "area": "environments", "readiness": "ready", "note": "Clean environment item.", "target": "Environments DEV, TEST, PREPROD and PROD.", "current": []}
+  ]
+}

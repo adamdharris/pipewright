@@ -1,0 +1,21 @@
+name: legislation_model
+version: "0.1.0"
+config-version: 2
+profile: legislation_model
+
+vars:
+  legislation_raw:
+    database: ANALYTICS_RAW_DB
+    schema: LEGISLATION
+    stage: LEGISLATION_LANDING
+    manifest: BATCH_MANIFEST
+    quarantine_suffix: _QUARANTINE
+
+models:
+  legislation_model:
+    source:
+      +materialized: view
+    stage:
+      +materialized: view
+    semantic:
+      +materialized: table

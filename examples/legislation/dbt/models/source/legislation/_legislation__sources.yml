@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: legislation
+    description: The extracted legislation, one table for each JSON Lines file of the landing bucket.
+    schema: legislation
+    tables:
+      - name: acts
+      - name: provisions
+      - name: citations
+      - name: amendments

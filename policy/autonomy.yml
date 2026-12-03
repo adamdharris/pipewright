@@ -1,0 +1,40 @@
+# What an agent may close, and how a debate breaks a tie. scripts/pipewright/autonomy.py reads this file.
+# SCOPE.yml can add to it under "autonomy:" (more escalation, a lower item limit, a higher threshold).
+# It cannot remove an escalation or lower a threshold.
+
+# The rank of a cited source, strong (1) to weak (7). A case that cites stronger sources wins a tie.
+rank:
+  decision_record: 1      # D-NNN of the run, status decided
+  agreed_rule: 2          # a rule of a team paper (kind: team_paper) whose file has status: agreed
+  deferred_to: 3          # a rule of a source that another rule defers to, on the point of the deferral
+  draft_rule: 4           # a rule of a draft team paper
+  practice: 5             # a rule of a practice source (kind: practice)
+  vendor: 6               # a rule of vendor best practice (kind: vendor)
+  evidence: 6             # a claim (F-, U-, A-) or evidence of the run
+  inference: 7            # anything else
+
+# The judge runs twice, with the cases in swapped order. A verdict counts only if both runs give the same
+# winner, and the lower confidence is at or above this value. Otherwise the tie rule decides.
+min_confidence: 0.7
+
+# The tie rule, in order. The first step that separates the options decides.
+tie_rule: [stronger_source, cheaper_to_reverse, fewer_changes]
+
+# The most items in one run, so that a reviewer can read the pull request.
+max_items: 8
+
+# What the agent does with the answer of an item: close (a fact), propose (the pull request approval decides)
+# or escalate (a person decides; the agent writes the options and a recommendation only).
+escalate:
+  areas: [retire, access, governance]
+  # words in the target, the question or the blocker that make the change hard to reverse, or a security or cost matter
+  words: [drop, delete, retire, remove, purge, truncate, rollback, grant, revoke, mask, secret, password, credential, cost, budget, licence, license, enterprise edition]
+  # more current objects than this in the item: the change has a wide effect
+  max_current_objects: 10
+  # an owner outside the data engineering team is named in the blocker
+  owner_words: ["fetch owner", "platform team", "data owner", "source owner", "security", "business owner", "who uses", "who calls"]
+  # a blocker that only a person can answer
+  person_facts: true
+
+# The roles that a debate answer goes to when no "deciders:" entry of SCOPE.yml matches.
+default_decider: data engineering team

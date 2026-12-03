@@ -1,0 +1,146 @@
+# Build and test the changed models and their dependants in one schema for each pull request (PC-C10, WOW-1, WOW-14).
+# Template: copy it to the target repository with approval (.github/workflows/ is a protected path). See README.md.
+# Base: the ACME workflow of 30 Oct 2026 (acme-dbt 0f3d58f), with the ACME names made variables.
+#
+# GitHub environment Development (a PR job uses Development; only main deploys to Test):
+#   Secrets:   SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER (the CI service user), SNOWFLAKE_PRIVATE_KEY, SNOWFLAKE_WAREHOUSE
+#   Variables: PIPEWRIGHT_SYSTEM (for example LEGISLATION), SNOWFLAKE_CI_ROLE (for example DEV_CI_ROLE),
+#              SNOWFLAKE_CI_DATABASE (for example ANALYTICS_DEV_DB)
+# The CI role owns only the schemas that it makes. It never writes to Neo4j (tag neo4j) and never spends Cortex
+# credits (tag cortex): the vars that enable them are not set here, and the tags are excluded too.
+
+name: dbt CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+      - dev
+      - 'ACME-*'   # the parent branch of a Unit of Work, and the PR of each Bolt into it (README.md)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dbt-ci-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DBT_PROFILES_DIR: ${{ github.workspace }}/.ci
+  DBT_VERSION: "1.11.8"
+  DBT_SNOWFLAKE_VERSION: "1.11.4"
+
+jobs:
+  static:
+    name: Generator check, parse and Python tests
+    if: ${{ github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-22.04
+    env:
+      SNOWFLAKE_ACCOUNT: none
+      SNOWFLAKE_USER: none
+      SNOWFLAKE_PRIVATE_KEY_PATH: none
+      SNOWFLAKE_WAREHOUSE: none
+      SNOWFLAKE_SCHEMA: none
+    steps:
+      - name: Repo Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dbt
+        run: pip install "dbt-core==${DBT_VERSION}" "dbt-snowflake==${DBT_SNOWFLAKE_VERSION}" pyyaml pytest
+
+      # The committed SRC models match the source YAML (PC-C4). Remove this step if the repository has no generator.
+      - name: The SRC models match the source YAML
+        if: ${{ hashFiles('scripts/generate_src_models.py') != '' }}
+        run: python scripts/generate_src_models.py --check
+
+      - name: dbt parse (no connection)
+        run: |
+          mkdir -p .ci && cp profiles.yml.example .ci/profiles.yml
+          dbt deps
+          dbt parse
+
+      # The tests of the load and publish decisions run without a warehouse (check python-tests-run-in-ci).
+      - name: Python tests
+        if: ${{ hashFiles('tests/**/test_*.py') != '' }}
+        run: python -m pytest tests -q
+
+  build:
+    name: Build and test the changed models
+    needs: static
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-22.04
+    environment: Development
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+      SNOWFLAKE_PRIVATE_KEY_PATH: ${{ github.workspace }}/.ci/rsa_key.p8
+      SNOWFLAKE_ROLE: ${{ vars.SNOWFLAKE_CI_ROLE }}
+      SNOWFLAKE_DATABASE: ${{ vars.SNOWFLAKE_CI_DATABASE }}
+      SNOWFLAKE_SCHEMA: CI_${{ vars.PIPEWRIGHT_SYSTEM }}_PR_${{ github.event.number }}
+    steps:
+      - name: Repo Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dbt
+        run: pip install "dbt-core==${DBT_VERSION}" "dbt-snowflake==${DBT_SNOWFLAKE_VERSION}" pyyaml
+
+      # Without this check, a PR that changes no model passes with no connection.
+      - name: The Snowflake secrets and variables are set
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+          PIPEWRIGHT_SYSTEM: ${{ vars.PIPEWRIGHT_SYSTEM }}
+        run: |
+          missing=""
+          for name in SNOWFLAKE_ACCOUNT SNOWFLAKE_USER SNOWFLAKE_WAREHOUSE SNOWFLAKE_PRIVATE_KEY SNOWFLAKE_ROLE SNOWFLAKE_DATABASE PIPEWRIGHT_SYSTEM; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Set these in the GitHub environment Development:$missing"
+            exit 1
+          fi
+
+      - name: Profile and key
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+        run: |
+          mkdir -p .ci && cp profiles.yml.example .ci/profiles.yml
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > .ci/rsa_key.p8 && chmod 600 .ci/rsa_key.p8
+
+      # The state to compare with: the manifest of the base branch, from dbt parse. No production artifact is needed.
+      # A base branch with no dbt project (the first PR) gives no state: then CI builds everything.
+      - name: Manifest of the base branch
+        run: |
+          git worktree add ../base "origin/${{ github.base_ref }}"
+          if [ -f ../base/dbt_project.yml ]; then
+            (cd ../base && dbt deps && dbt parse --target-path "${{ github.workspace }}/.ci/base-target")
+          fi
+
+      # +state:modified+ also builds the parents of the changed models, because the PR schema has no other models to
+      # defer to. A changed macro marks every model that uses it as modified. dbt build runs the unit tests of the
+      # models that it selects. A unit test of a model that did not change cannot run here: its parents are not built.
+      - name: dbt build
+        run: |
+          dbt deps
+          if [ -f .ci/base-target/manifest.json ]; then
+            dbt build --select +state:modified+ --exclude tag:neo4j tag:cortex --state .ci/base-target
+          else
+            dbt build --exclude tag:neo4j tag:cortex
+          fi
+
+      - name: Remove the key
+        if: always()
+        run: rm -f .ci/rsa_key.p8

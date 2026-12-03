@@ -1,0 +1,10 @@
+# The profile of the local demo (examples/legislation/run.py): the same models on DuckDB, on your own computer.
+# The team's own profile is ../profiles.yml, on Snowflake.
+legislation_graph:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('LEGISLATION_DUCKDB', '../.demo/legislation.duckdb') }}"
+      schema: main
+      threads: 1    # DuckDB has one writer: the source models create the raw schema

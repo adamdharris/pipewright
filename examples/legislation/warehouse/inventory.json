@@ -1,0 +1,1592 @@
+{
+ "describe integration \"legislation_landing\"": [
+  [
+   {
+    "property": "ENABLED",
+    "property_value": "true"
+   },
+   {
+    "property": "STORAGE_PROVIDER",
+    "property_value": "S3"
+   },
+   {
+    "property": "STORAGE_ALLOWED_LOCATIONS",
+    "property_value": "s3://example-legislation-landing/"
+   },
+   {
+    "property": "STORAGE_AWS_ROLE_ARN",
+    "property_value": "arn:aws:iam::123456789012:role/snowflake-legislation-landing"
+   }
+  ],
+  null
+ ],
+ "list @\"raw_db\".\"legislation\".\"landing_stage\"": [
+  [
+   {
+    "last_modified": "Fri, 13 Nov 2026 17:00:00 GMT",
+    "md5": null,
+    "name": "s3://example-legislation-landing/raw/uk/ukpga-1978-30.xml",
+    "size": 494447
+   },
+   {
+    "last_modified": "Fri, 13 Nov 2026 17:00:00 GMT",
+    "md5": null,
+    "name": "s3://example-legislation-landing/raw/uk/ukpga-1978-30.effects-1.feed",
+    "size": 134441
+   },
+   {
+    "last_modified": "Fri, 13 Nov 2026 17:00:00 GMT",
+    "md5": null,
+    "name": "s3://example-legislation-landing/raw/qld/act-1992-026.xml",
+    "size": 117534
+   },
+   {
+    "last_modified": "Fri, 13 Nov 2026 17:00:00 GMT",
+    "md5": null,
+    "name": "s3://example-legislation-landing/raw/manifest.yml",
+    "size": 1764
+   },
+   {
+    "last_modified": "Fri, 13 Nov 2026 17:00:00 GMT",
+    "md5": null,
+    "name": "s3://example-legislation-landing/extracted/acts.jsonl",
+    "size": 32000
+   },
+   {
+    "last_modified": "Fri, 13 Nov 2026 17:00:00 GMT",
+    "md5": null,
+    "name": "s3://example-legislation-landing/extracted/provisions.jsonl",
+    "size": 14000
+   },
+   {
+    "last_modified": "Fri, 13 Nov 2026 17:00:00 GMT",
+    "md5": null,
+    "name": "s3://example-legislation-landing/extracted/citations.jsonl",
+    "size": 84800
+   },
+   {
+    "last_modified": "Fri, 13 Nov 2026 17:00:00 GMT",
+    "md5": null,
+    "name": "s3://example-legislation-landing/extracted/amendments.jsonl",
+    "size": 21400
+   }
+  ],
+  null
+ ],
+ "select current_account() as account, current_region() as region, current_role() as role, current_version() as version": [
+  [
+   {
+    "account": "EXAMPLE",
+    "region": "AWS_EU_WEST_2",
+    "role": "ACCOUNT_VIEWER_ROLE",
+    "version": "9.0.0"
+   }
+  ],
+  null
+ ],
+ "select f.value:objectname::string as object_name, count(*) as queries, max(query_start_time) as last_read from snowflake.account_usage.access_history ah, lateral flatten(ah.base_objects_accessed) f where query_start_time > dateadd(day, -90, current_timestamp()) and f.value:objectname::string ilike 'raw_db.%' group by 1": [
+  [
+   {
+    "last_read": "2026-11-13T09:00:00.000-08:00",
+    "object_name": "RAW_DB.GRAPH.GRAPH_ACT_NODES",
+    "queries": 12
+   },
+   {
+    "last_read": "2026-11-13T09:00:00.000-08:00",
+    "object_name": "RAW_DB.GRAPH.GRAPH_PROVISION_NODES",
+    "queries": 12
+   },
+   {
+    "last_read": "2026-11-13T09:00:00.000-08:00",
+    "object_name": "RAW_DB.GRAPH.GRAPH_CITES_EDGES",
+    "queries": 12
+   },
+   {
+    "last_read": "2026-11-13T09:00:00.000-08:00",
+    "object_name": "RAW_DB.GRAPH.GRAPH_AMENDS_EDGES",
+    "queries": 12
+   }
+  ],
+  null
+ ],
+ "select referencing_database, referencing_schema, referencing_object_name, referencing_object_domain, referenced_database, referenced_schema, referenced_object_name, referenced_object_domain from snowflake.account_usage.object_dependencies where referenced_database = 'raw_db' and referenced_schema in ('legislation','src','graph')": [
+  [
+   {
+    "referenced_database": "RAW_DB",
+    "referenced_object_domain": "TABLE",
+    "referenced_object_name": "ACTS",
+    "referenced_schema": "LEGISLATION",
+    "referencing_database": "RAW_DB",
+    "referencing_object_domain": "VIEW",
+    "referencing_object_name": "SRC_LEGISLATION__ACTS",
+    "referencing_schema": "SRC"
+   },
+   {
+    "referenced_database": "RAW_DB",
+    "referenced_object_domain": "TABLE",
+    "referenced_object_name": "PROVISIONS",
+    "referenced_schema": "LEGISLATION",
+    "referencing_database": "RAW_DB",
+    "referencing_object_domain": "VIEW",
+    "referencing_object_name": "SRC_LEGISLATION__PROVISIONS",
+    "referencing_schema": "SRC"
+   },
+   {
+    "referenced_database": "RAW_DB",
+    "referenced_object_domain": "TABLE",
+    "referenced_object_name": "CITATIONS",
+    "referenced_schema": "LEGISLATION",
+    "referencing_database": "RAW_DB",
+    "referencing_object_domain": "VIEW",
+    "referencing_object_name": "SRC_LEGISLATION__CITATIONS",
+    "referencing_schema": "SRC"
+   },
+   {
+    "referenced_database": "RAW_DB",
+    "referenced_object_domain": "TABLE",
+    "referenced_object_name": "AMENDMENTS",
+    "referenced_schema": "LEGISLATION",
+    "referencing_database": "RAW_DB",
+    "referencing_object_domain": "VIEW",
+    "referencing_object_name": "SRC_LEGISLATION__AMENDMENTS",
+    "referencing_schema": "SRC"
+   }
+  ],
+  null
+ ],
+ "select schema_name, table_name, max(last_load_time) as last_load, count(*) as files, sum(row_count) as rows_loaded, listagg(distinct status, ',') as statuses from \"raw_db\".information_schema.load_history where schema_name in ('legislation','src','graph') group by 1, 2": [
+  [
+   {
+    "files": 1,
+    "last_load": "2026-11-13T09:00:00.000-08:00",
+    "rows_loaded": 160,
+    "schema_name": "LEGISLATION",
+    "statuses": "LOADED",
+    "table_name": "ACTS"
+   },
+   {
+    "files": 1,
+    "last_load": "2026-11-13T09:00:00.000-08:00",
+    "rows_loaded": 70,
+    "schema_name": "LEGISLATION",
+    "statuses": "LOADED",
+    "table_name": "PROVISIONS"
+   },
+   {
+    "files": 1,
+    "last_load": "2026-11-13T09:00:00.000-08:00",
+    "rows_loaded": 424,
+    "schema_name": "LEGISLATION",
+    "statuses": "LOADED",
+    "table_name": "CITATIONS"
+   },
+   {
+    "files": 1,
+    "last_load": "2026-11-13T09:00:00.000-08:00",
+    "rows_loaded": 107,
+    "schema_name": "LEGISLATION",
+    "statuses": "LOADED",
+    "table_name": "AMENDMENTS"
+   }
+  ],
+  null
+ ],
+ "select table_schema, table_name, column_name, ordinal_position, data_type, is_nullable, character_maximum_length, numeric_precision, numeric_scale, column_default, comment from \"raw_db\".information_schema.columns where table_schema in ('legislation','src','graph') order by table_schema, table_name, ordinal_position": [
+  [
+   {
+    "character_maximum_length": null,
+    "column_default": null,
+    "column_name": "IN_SAMPLE",
+    "comment": null,
+    "data_type": "BOOLEAN",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "ACTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "JURISDICTION",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "ACTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "NUMBER",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "ACTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TITLE",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "ACTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 5,
+    "table_name": "ACTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "YEAR",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 6,
+    "table_name": "ACTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": null,
+    "column_default": null,
+    "column_name": "IN_SAMPLE",
+    "comment": null,
+    "data_type": "BOOLEAN",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "SRC_LEGISLATION__ACTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "JURISDICTION",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "SRC_LEGISLATION__ACTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "NUMBER",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "SRC_LEGISLATION__ACTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TITLE",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "SRC_LEGISLATION__ACTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 5,
+    "table_name": "SRC_LEGISLATION__ACTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "YEAR",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 6,
+    "table_name": "SRC_LEGISLATION__ACTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "PROVISIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "HEADING",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "PROVISIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "JURISDICTION",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "PROVISIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "NUMBER",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "PROVISIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TEXT_SHA256",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 5,
+    "table_name": "PROVISIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 6,
+    "table_name": "PROVISIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "SRC_LEGISLATION__PROVISIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "HEADING",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "SRC_LEGISLATION__PROVISIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "JURISDICTION",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "SRC_LEGISLATION__PROVISIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "NUMBER",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "SRC_LEGISLATION__PROVISIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TEXT_SHA256",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 5,
+    "table_name": "SRC_LEGISLATION__PROVISIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 6,
+    "table_name": "SRC_LEGISLATION__PROVISIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "FROM_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "CITATIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TO_ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "CITATIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TO_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "CITATIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "VIA",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "CITATIONS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "FROM_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "SRC_LEGISLATION__CITATIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TO_ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "SRC_LEGISLATION__CITATIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TO_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "SRC_LEGISLATION__CITATIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "VIA",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "SRC_LEGISLATION__CITATIONS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTED_ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTED_PROVISION_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTED_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTING_ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTING_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 5,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": null,
+    "column_default": null,
+    "column_name": "APPLIED",
+    "comment": null,
+    "data_type": "BOOLEAN",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 6,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "ID",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 7,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "IN_FORCE_DATE",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 8,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "JURISDICTION",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 9,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TYPE",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 10,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTED_ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTED_PROVISION_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTED_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTING_ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTING_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 5,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": null,
+    "column_default": null,
+    "column_name": "APPLIED",
+    "comment": null,
+    "data_type": "BOOLEAN",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 6,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "ID",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 7,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "IN_FORCE_DATE",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 8,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "JURISDICTION",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 9,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TYPE",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 10,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "GRAPH_ACT_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "JURISDICTION",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "GRAPH_ACT_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TITLE",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "GRAPH_ACT_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "YEAR",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "GRAPH_ACT_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "NUMBER",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 5,
+    "table_name": "GRAPH_ACT_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": null,
+    "column_default": null,
+    "column_name": "IN_SAMPLE",
+    "comment": null,
+    "data_type": "BOOLEAN",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 6,
+    "table_name": "GRAPH_ACT_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "GRAPH_PROVISION_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "GRAPH_PROVISION_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "JURISDICTION",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "GRAPH_PROVISION_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "NUMBER",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "GRAPH_PROVISION_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "HEADING",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 5,
+    "table_name": "GRAPH_PROVISION_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TEXT_SHA256",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 6,
+    "table_name": "GRAPH_PROVISION_NODES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "FROM_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "GRAPH_CITES_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TO_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "GRAPH_CITES_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TO_ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "GRAPH_CITES_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "VIA",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "GRAPH_CITES_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "ID",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 1,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "JURISDICTION",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 2,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TYPE",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 3,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTING_ACT_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 4,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTING_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 5,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "TARGET_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 6,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": null,
+    "column_default": null,
+    "column_name": "TARGET_IS_PROVISION",
+    "comment": null,
+    "data_type": "BOOLEAN",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 7,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "AFFECTED_URI",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 8,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": null,
+    "column_default": null,
+    "column_name": "APPLIED",
+    "comment": null,
+    "data_type": "BOOLEAN",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 9,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   },
+   {
+    "character_maximum_length": 16777216,
+    "column_default": null,
+    "column_name": "IN_FORCE_DATE",
+    "comment": null,
+    "data_type": "TEXT",
+    "is_nullable": "YES",
+    "numeric_precision": null,
+    "numeric_scale": null,
+    "ordinal_position": 10,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH"
+   }
+  ],
+  null
+ ],
+ "select table_schema, table_name, table_type, row_count, bytes, retention_time, is_transient, clustering_key, created, last_altered, comment from \"raw_db\".information_schema.tables where table_schema not in ('legislation','src','graph') and table_schema <> 'information_schema'": [
+  [],
+  null
+ ],
+ "select table_schema, table_name, table_type, row_count, bytes, retention_time, is_transient, clustering_key, created, last_altered, last_ddl, comment from \"raw_db\".information_schema.tables where table_schema in ('legislation','src','graph')": [
+  [
+   {
+    "bytes": 163840,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": 160,
+    "table_name": "ACTS",
+    "table_schema": "LEGISLATION",
+    "table_type": "BASE TABLE"
+   },
+   {
+    "bytes": null,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": null,
+    "table_name": "SRC_LEGISLATION__ACTS",
+    "table_schema": "SRC",
+    "table_type": "VIEW"
+   },
+   {
+    "bytes": 71680,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": 70,
+    "table_name": "PROVISIONS",
+    "table_schema": "LEGISLATION",
+    "table_type": "BASE TABLE"
+   },
+   {
+    "bytes": null,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": null,
+    "table_name": "SRC_LEGISLATION__PROVISIONS",
+    "table_schema": "SRC",
+    "table_type": "VIEW"
+   },
+   {
+    "bytes": 434176,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": 424,
+    "table_name": "CITATIONS",
+    "table_schema": "LEGISLATION",
+    "table_type": "BASE TABLE"
+   },
+   {
+    "bytes": null,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": null,
+    "table_name": "SRC_LEGISLATION__CITATIONS",
+    "table_schema": "SRC",
+    "table_type": "VIEW"
+   },
+   {
+    "bytes": 109568,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": 107,
+    "table_name": "AMENDMENTS",
+    "table_schema": "LEGISLATION",
+    "table_type": "BASE TABLE"
+   },
+   {
+    "bytes": null,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": null,
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC",
+    "table_type": "VIEW"
+   },
+   {
+    "bytes": 163840,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": 160,
+    "table_name": "GRAPH_ACT_NODES",
+    "table_schema": "GRAPH",
+    "table_type": "BASE TABLE"
+   },
+   {
+    "bytes": 71680,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": 70,
+    "table_name": "GRAPH_PROVISION_NODES",
+    "table_schema": "GRAPH",
+    "table_type": "BASE TABLE"
+   },
+   {
+    "bytes": 434176,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": 424,
+    "table_name": "GRAPH_CITES_EDGES",
+    "table_schema": "GRAPH",
+    "table_type": "BASE TABLE"
+   },
+   {
+    "bytes": 109568,
+    "clustering_key": null,
+    "comment": null,
+    "created": "2026-11-13T09:00:00.000-08:00",
+    "is_transient": "NO",
+    "last_altered": "2026-11-13T09:00:00.000-08:00",
+    "last_ddl": "2026-11-13T09:00:00.000-08:00",
+    "retention_time": 1,
+    "row_count": 107,
+    "table_name": "GRAPH_AMENDS_EDGES",
+    "table_schema": "GRAPH",
+    "table_type": "BASE TABLE"
+   }
+  ],
+  null
+ ],
+ "select table_schema, table_name, view_definition from \"raw_db\".information_schema.views where table_schema <> 'information_schema'": [
+  [
+   {
+    "table_name": "SRC_LEGISLATION__ACTS",
+    "table_schema": "SRC",
+    "view_definition": "create or replace view RAW_DB.SRC.SRC_LEGISLATION__ACTS as select * from RAW_DB.LEGISLATION.ACTS"
+   },
+   {
+    "table_name": "SRC_LEGISLATION__PROVISIONS",
+    "table_schema": "SRC",
+    "view_definition": "create or replace view RAW_DB.SRC.SRC_LEGISLATION__PROVISIONS as select * from RAW_DB.LEGISLATION.PROVISIONS"
+   },
+   {
+    "table_name": "SRC_LEGISLATION__CITATIONS",
+    "table_schema": "SRC",
+    "view_definition": "create or replace view RAW_DB.SRC.SRC_LEGISLATION__CITATIONS as select * from RAW_DB.LEGISLATION.CITATIONS"
+   },
+   {
+    "table_name": "SRC_LEGISLATION__AMENDMENTS",
+    "table_schema": "SRC",
+    "view_definition": "create or replace view RAW_DB.SRC.SRC_LEGISLATION__AMENDMENTS as select * from RAW_DB.LEGISLATION.AMENDMENTS"
+   }
+  ],
+  null
+ ],
+ "show dynamic tables in database \"raw_db\"": [
+  [],
+  null
+ ],
+ "show file formats in database \"raw_db\"": [
+  [
+   {
+    "comment": "",
+    "created_on": "2026-11-13T09:00:00.000-08:00",
+    "database_name": "RAW_DB",
+    "format_options": "{}",
+    "name": "JSON_LINES",
+    "owner": "TRANSFORM_ROLE",
+    "schema_name": "LEGISLATION",
+    "type": "JSON"
+   }
+  ],
+  null
+ ],
+ "show grants on schema \"raw_db\".\"graph\"": [
+  [
+   {
+    "granted_on": "SCHEMA",
+    "granted_to": "ROLE",
+    "grantee_name": "TRANSFORM_ROLE",
+    "name": "RAW_DB.GRAPH",
+    "privilege": "OWNERSHIP"
+   },
+   {
+    "granted_on": "SCHEMA",
+    "granted_to": "ROLE",
+    "grantee_name": "ACCOUNT_VIEWER_ROLE",
+    "name": "RAW_DB.GRAPH",
+    "privilege": "USAGE"
+   }
+  ],
+  null
+ ],
+ "show grants on schema \"raw_db\".\"legislation\"": [
+  [
+   {
+    "granted_on": "SCHEMA",
+    "granted_to": "ROLE",
+    "grantee_name": "TRANSFORM_ROLE",
+    "name": "RAW_DB.LEGISLATION",
+    "privilege": "OWNERSHIP"
+   },
+   {
+    "granted_on": "SCHEMA",
+    "granted_to": "ROLE",
+    "grantee_name": "ACCOUNT_VIEWER_ROLE",
+    "name": "RAW_DB.LEGISLATION",
+    "privilege": "USAGE"
+   }
+  ],
+  null
+ ],
+ "show grants on schema \"raw_db\".\"src\"": [
+  [
+   {
+    "granted_on": "SCHEMA",
+    "granted_to": "ROLE",
+    "grantee_name": "TRANSFORM_ROLE",
+    "name": "RAW_DB.SRC",
+    "privilege": "OWNERSHIP"
+   },
+   {
+    "granted_on": "SCHEMA",
+    "granted_to": "ROLE",
+    "grantee_name": "ACCOUNT_VIEWER_ROLE",
+    "name": "RAW_DB.SRC",
+    "privilege": "USAGE"
+   }
+  ],
+  null
+ ],
+ "show integrations": [
+  [
+   {
+    "category": "STORAGE",
+    "comment": "",
+    "created_on": "2026-11-13T09:00:00.000-08:00",
+    "enabled": "true",
+    "name": "LEGISLATION_LANDING",
+    "type": "EXTERNAL_STAGE"
+   }
+  ],
+  null
+ ],
+ "show pipes in database \"raw_db\"": [
+  [],
+  null
+ ],
+ "show roles like '%legislation%'": [
+  [],
+  null
+ ],
+ "show schemas in database \"raw_db\"": [
+  [
+   {
+    "created_on": "2026-11-13T09:00:00.000-08:00",
+    "name": "LEGISLATION",
+    "options": "",
+    "owner": "TRANSFORM_ROLE",
+    "retention_time": "1"
+   },
+   {
+    "created_on": "2026-11-13T09:00:00.000-08:00",
+    "name": "SRC",
+    "options": "",
+    "owner": "TRANSFORM_ROLE",
+    "retention_time": "1"
+   },
+   {
+    "created_on": "2026-11-13T09:00:00.000-08:00",
+    "name": "GRAPH",
+    "options": "",
+    "owner": "TRANSFORM_ROLE",
+    "retention_time": "1"
+   },
+   {
+    "created_on": "2026-11-13T09:00:00.000-08:00",
+    "name": "INFORMATION_SCHEMA",
+    "options": "",
+    "owner": "TRANSFORM_ROLE",
+    "retention_time": "1"
+   },
+   {
+    "created_on": "2026-11-13T09:00:00.000-08:00",
+    "name": "PUBLIC",
+    "options": "",
+    "owner": "TRANSFORM_ROLE",
+    "retention_time": "1"
+   }
+  ],
+  null
+ ],
+ "show secrets in database \"raw_db\"": [
+  [],
+  null
+ ],
+ "show stages in database \"raw_db\"": [
+  [
+   {
+    "cloud": "AWS",
+    "comment": "",
+    "created_on": "2026-11-13T09:00:00.000-08:00",
+    "database_name": "RAW_DB",
+    "has_credentials": "N",
+    "has_encryption_key": "N",
+    "name": "LANDING_STAGE",
+    "owner": "TRANSFORM_ROLE",
+    "region": "eu-west-2",
+    "schema_name": "LEGISLATION",
+    "storage_integration": "LEGISLATION_LANDING",
+    "type": "EXTERNAL",
+    "url": "s3://example-legislation-landing/"
+   }
+  ],
+  null
+ ],
+ "show streams in database \"raw_db\"": [
+  [],
+  null
+ ],
+ "show tasks in database \"raw_db\"": [
+  [],
+  null
+ ],
+ "show user functions in database \"raw_db\"": [
+  [],
+  null
+ ],
+ "show user procedures in database \"raw_db\"": [
+  [],
+  null
+ ]
+}

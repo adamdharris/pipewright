@@ -1,0 +1,17 @@
+# The conventions of the target repositories: the ticket key of a plan, the run branch, and the names that mark
+# an infrastructure repository. scripts/pipewright/conventions.py reads this file.
+# A content pack can change any of them (scripts/pipewright/packs.py), for example to require a ticket.
+# A pack's "ticket:" changes only the keys that it names.
+
+ticket:
+  required: false                 # true: preflight warns when SCOPE.yml names no ticket
+  pattern: '[A-Z][A-Z0-9]+-\d+'   # a ticket key, matched as a whole
+  label: ticket key               # the name of the key in messages, for example "Jira key"
+  example: ABC-123
+
+# The branch of a run in the target repositories when the plan has a ticket. {ticket} and {system} are replaced.
+# Without a ticket, preflight names no run branch: the person gives one (--target-ref), or the checked-out branch is used.
+run_branch: "{ticket}-{system}-modernisation-run"
+
+# A file whose path has a folder with one of these names (regular expressions, case ignored) is infrastructure code.
+infra_folders: [terraform, dcm, cloudformation, cdk, 'infra[\w-]*']

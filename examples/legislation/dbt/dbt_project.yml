@@ -1,0 +1,28 @@
+# The dbt project of the legislation pipeline, as a team built it before modernisation.
+# The team runs it on Snowflake (profiles.yml). The local demo runs the same models on DuckDB (local/profiles.yml).
+# Each folder builds into the schema it names: LEGISLATION for the raw tables, SRC and GRAPH (macros/generate_schema_name.sql).
+name: legislation_graph
+version: "0.1.0"
+config-version: 2
+profile: legislation_graph
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target"]
+
+flags:
+  send_anonymous_usage_stats: false   # the demo sends nothing to dbt Labs
+
+vars:
+  # the folder of the JSON Lines files that pipeline/s3_steps.py extract writes (DuckDB only)
+  extracted_dir: "{{ env_var('LEGISLATION_EXTRACTED_DIR', '../.demo/extracted') }}"
+
+models:
+  legislation_graph:
+    source:
+      +schema: src
+      +materialized: view
+    marts:
+      +schema: graph
+      +materialized: table

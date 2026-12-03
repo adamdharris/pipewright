@@ -1,0 +1,34 @@
+# Default order of work for PLAN, by the "area" of a target item.
+# A target item can set "phase" to override this order.
+#
+# Candidate: observed in one system only. Change it when a second system shows a better order.
+# Basis: containers come before their contents. Data moves from upstream to downstream.
+# The pipeline must exist before it is scheduled and tested in CI.
+status: candidate
+observed_in: []
+
+phases:
+  - phase: 1
+    title: Foundations
+    basis: Accounts, environments, ownership, access and governance decide where every other object goes.
+    areas: [content, environments, ownership, access, governance]
+  - phase: 2
+    title: Raw layer
+    basis: The raw storage, the landing and the load are upstream of all transformations.
+    areas: [raw_storage, landing, load]
+  - phase: 3
+    title: Transformation and controls
+    basis: Models read the raw layer. Tests and freshness checks test the models and the sources.
+    areas: [transform, controls]
+  - phase: 4
+    title: Serve and consumers
+    basis: Serving and consumers read the transformed objects.
+    areas: [serve, consumers]
+  - phase: 5
+    title: Operate
+    basis: Orchestration and CI run a pipeline that already exists.
+    areas: [orchestration, ci]
+  - phase: 6
+    title: Retire
+    basis: An old object is retired only after its replacement works and nothing reads it.
+    areas: [retire]

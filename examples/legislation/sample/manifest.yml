@@ -1,0 +1,35 @@
+# The committed sample of the legislation case study. fetch.py downloads each file and records its sha256.
+# Tests read only these files: they never call the legislation websites.
+# Licences: UK content is under the Open Government Licence v3.0, Queensland content under CC BY 4.0 (ATTRIBUTION.md).
+# UK: only ukpga (UK Public General Acts). Content derived from EUR-Lex is reused under other terms and is not used.
+sources:
+- id: uk/ukpga/1978/30
+  jurisdiction: uk
+  kind: act
+  title: Interpretation Act 1978
+  url: https://www.legislation.gov.uk/ukpga/1978/30/data.xml
+  file: uk/ukpga-1978-30.xml
+  licence: OGL-UK-3.0
+  sha256: 2b201d66f35ab894ae83b9930d55ec41fbf87cd15c9af6b168b4c6615997147b
+  bytes: 494447
+  fetched: '2026-11-13'
+- id: uk/ukpga/1978/30/effects/1
+  jurisdiction: uk
+  kind: effects
+  title: Changes to the Interpretation Act 1978, page 1
+  url: https://www.legislation.gov.uk/changes/affected/ukpga/1978/30/data.feed
+  file: uk/ukpga-1978-30.effects-1.feed
+  licence: OGL-UK-3.0
+  sha256: 47b4bf5af78efdd53907f13f9a90160809f4aca4a164c56fb276b5c79ee13528
+  bytes: 134441
+  fetched: '2026-11-13'
+- id: qld/act-1992-026
+  jurisdiction: qld
+  kind: act
+  title: Legislative Standards Act 1992
+  url: https://www.legislation.qld.gov.au/view/whole/xml/inforce/current/act-1992-026
+  file: qld/act-1992-026.xml
+  licence: CC-BY-4.0
+  sha256: e99ca3dcfcadf3e6a9fd7c8b39a7aa7d6125f4f6ae740603a89f0c0a18cb45d5
+  bytes: 117534
+  fetched: '2026-11-13'

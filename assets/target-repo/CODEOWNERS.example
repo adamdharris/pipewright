@@ -1,0 +1,19 @@
+# Code owners of a pipeline repository (PC Appendix A). Replace the teams with the real GitHub teams.
+# With branch protection, a change to a path needs the approval of its owner.
+
+# Default owner of the repository
+*                                   @<org>/data-engineering
+
+# Shared code: a change here affects many models (PC-SR)
+/macros/                            @<org>/data-engineering-leads
+
+# The source YAML is the only list of raw tables (PC-C1)
+/models/source/**/_*__sources.yml   @<org>/data-engineering-leads
+
+# The modernisation run: the approval of a debate pull request decides its proposals
+/.modernise/analysis/*/TARGET.yml   @<org>/data-engineering-leads
+/.modernise/analysis/*/decisions/   @<org>/data-engineering-leads
+
+# Pipeline and deployment files
+/.github/                           @<org>/data-engineering-leads @<org>/platform
+/dbt_project.yml                    @<org>/data-engineering-leads

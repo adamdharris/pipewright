@@ -1,0 +1,80 @@
+version: 2
+
+sources:
+  - name: legislation_raw
+    description: Legislation XML and RSS feed files, loaded one file to one row.
+    database: "{{ var('legislation_raw')['database'] }}"
+    schema: "{{ var('legislation_raw')['schema'] }}"
+    config:
+      loaded_at_field: LOADED_AT
+    tables:
+      - name: inforce_xml
+        description: The legislation in force.
+        config:
+          meta:
+            load:
+              file_format: LEGISLATION_XML
+              prefix: reference/inforce/
+              pattern: 'reference/inforce/[^/]+\.xml'
+        columns: &file_columns
+          - name: source_file
+            data_type: VARCHAR(1000)
+          - name: xml
+            data_type: VARIANT
+          - name: file_last_modified
+            data_type: TIMESTAMP_NTZ(9)
+          - name: batch_id
+            data_type: VARCHAR(64)
+          - name: loaded_at
+            data_type: TIMESTAMP_TZ(9)
+
+      - name: bills_first_xml
+        description: The bills as first introduced.
+        config:
+          meta:
+            load:
+              file_format: LEGISLATION_XML
+              prefix: reference/bills_first/
+              pattern: 'reference/bills_first/[^/]+\.xml'
+        columns: *file_columns
+
+      - name: history_xml
+        description: The history file of each instrument version folder.
+        config:
+          meta:
+            load:
+              file_format: LEGISLATION_XML
+              prefix: ''
+              pattern: '[^/]+/[0-9]{4}-[0-9]{2}-[0-9]{2}/history/[^/]+\.xml'
+        columns: *file_columns
+
+      - name: diffs_xml
+        description: The differences between the versions of each instrument.
+        config:
+          meta:
+            load:
+              file_format: LEGISLATION_XML
+              prefix: ''
+              pattern: '[^/]+/[0-9]{4}-[0-9]{2}-[0-9]{2}/diffs/[^/]+\.xml'
+        columns: *file_columns
+
+      - name: feed_xml
+        description: The daily files of the RSS feeds.
+        config:
+          meta:
+            load:
+              file_format: LEGISLATION_XML
+              prefix: rss/
+              pattern: 'rss/(newbills|newlegislation|whatsnew|repealed|newinforce|epub)/[^/]+\.xml'
+        columns: *file_columns
+
+      - name: batch_manifest
+        identifier: "{{ var('legislation_raw')['manifest'] }}"
+        description: One row for each file and each load attempt.
+        columns:
+          - name: batch_id
+          - name: table_name
+          - name: source_file
+          - name: file_md5
+          - name: status
+          - name: note

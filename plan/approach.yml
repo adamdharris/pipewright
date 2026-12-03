@@ -1,0 +1,55 @@
+# Engineering approach for the later BUILD step: a decision tree that PLAN applies to each item.
+#
+# Candidate: observed in one system only. Change it when a second system shows a better rule.
+# PLAN answers each question from facts in plan.json. It does not read the target text.
+# More than one answer can be "yes". Two or more "yes" answers give a hybrid approach,
+# applied in the order of "sequence".
+status: candidate
+observed_in: []
+
+# Entity types that are infrastructure: declared and deployed, not built by the pipeline.
+infrastructure_types: [database, schema, stage, file_format, integration, role, function, environment,
+                       deployment_target, infrastructure_resource, repository]
+# Operation kinds that carry transformation logic with a defined input and output.
+logic_op_kinds: [dbt_build, view_definition]
+# Operation kinds that load data that can change at run time.
+load_op_kinds: [load]
+
+questions:
+  - id: Q2
+    ask: Are the requirements or the source facts unknown?
+    when: the item is blocked by a decision, a conflict or an UNKNOWN
+    approach: exploratory analysis
+    action: Explore first, with a time limit, in a separate workspace. Record the result. Then decide the target.
+  - id: Q3
+    ask: Is it a boundary between teams, tools or systems?
+    when: the code to review or the consumers are in two or more repositories
+    approach: specification-driven
+    action: Write the specification first, as data that the code reads (configuration, a contract, a source page).
+  - id: Q1
+    ask: Must existing behaviour be kept?
+    when: the item changes current objects that have downstream objects or consumers, or that are served to users
+    approach: characterisation testing
+    action: Record a baseline of the current behaviour (counts, keys, samples). Test every change against it.
+  - id: Q4
+    ask: Is it logic with a defined input and output?
+    when: the scope of the item has an operation of a logic kind
+    approach: test-driven
+    action: Write the unit tests and data tests before the logic.
+  - id: Q5
+    ask: Does a pattern exist for it?
+    when: the item names a pattern
+    approach: established pattern
+    action: "If the pattern is established, follow it. If this is its first use, build it concretely and mark it as a pattern to watch."
+  - id: Q6
+    ask: Is it infrastructure?
+    when: the item lists only infrastructure entities (a repository counts if it holds infrastructure resources)
+    approach: declarative infrastructure
+    action: Declarative code. Review the plan. Run policy scans. Import existing objects. Do not make them again.
+  - id: Q7
+    ask: Can the data change at run time?
+    when: the scope of the item has a load operation
+    approach: batch acceptance checks
+    action: Add acceptance checks for each batch (counts, hashes, schema drift, freshness). Stop the load if a check fails.
+
+sequence: [Q2, Q3, Q1, Q4, Q5, Q6, Q7]
